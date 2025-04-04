@@ -190,8 +190,8 @@ FORCE_INLINE Header find_index_header(const std::filesystem::path &fixel_directo
   for (std::initializer_list<const std::string>::iterator it = supported_sparse_formats.begin();
        it != supported_sparse_formats.end();
        ++it) {
-    std::string full_path = Path::join(fixel_directory_path, "index" + *it);
-    if (Path::exists(full_path)) {
+    const std::filesystem::path full_path = fixel_directory_path / ("index" + *it);
+    if (std::filesystem::exists(full_path)) {
       if (header.valid())
         throw InvalidFixelDirectoryException("Multiple index images found in directory " + fixel_directory_path.string());
       header = Header::open(full_path);
@@ -204,7 +204,7 @@ FORCE_INLINE Header find_index_header(const std::filesystem::path &fixel_directo
   return header;
 }
 
-FORCE_INLINE std::vector<Header> find_data_headers(const std::string &fixel_directory_path,
+FORCE_INLINE std::vector<Header> find_data_headers(const std::filesystem::path &fixel_directory_path,
                                                    const Header &index_header,
                                                    const bool include_directions = false) {
   check_index_image(index_header);
@@ -219,9 +219,10 @@ FORCE_INLINE std::vector<Header> find_data_headers(const std::string &fixel_dire
 
   std::vector<Header> data_headers;
   for (auto fname : file_names) {
+    const std::filesystem::path file_path = fixel_directory_path / fname;
     if (Path::has_suffix(fname, supported_sparse_formats)) {
       try {
-        auto H = Header::open(Path::join(fixel_directory_path, fname));
+        auto H = Header::open(file_path);
         if (is_data_file(H)) {
           if (fixels_match(index_header, H)) {
             if (!is_directions_file(H) || include_directions)
@@ -240,7 +241,7 @@ FORCE_INLINE std::vector<Header> find_data_headers(const std::string &fixel_dire
   return data_headers;
 }
 
-FORCE_INLINE Header find_directions_header(const std::string fixel_directory_path) {
+FORCE_INLINE Header find_directions_header(const std::filesystem::path fixel_directory_path) {
   bool directions_found(false);
   Header header;
   check_fixel_directory(fixel_directory_path);
@@ -250,7 +251,7 @@ FORCE_INLINE Header find_directions_header(const std::string fixel_directory_pat
   std::string fname;
   while (!(fname = dir_walker.read_name()).empty()) {
     if (is_directions_filename(fname)) {
-      Header tmp_header = Header::open(Path::join(fixel_directory_path, fname));
+      Header tmp_header = Header::open(fixel_directory_path / fname);
       if (is_directions_file(tmp_header)) {
         if (fixels_match(index_header, tmp_header)) {
           if (directions_found == true)
@@ -266,7 +267,7 @@ FORCE_INLINE Header find_directions_header(const std::string fixel_directory_pat
   }
 
   if (!directions_found)
-    throw InvalidFixelDirectoryException("Could not find directions image in directory " + fixel_directory_path);
+    throw InvalidFixelDirectoryException("Could not find directions image in directory " + fixel_directory_path.string());
 
   return header;
 }
@@ -320,7 +321,7 @@ template <class IndexHeaderType> FORCE_INLINE Header directions_header_from_inde
 //! Copy a file from one fixel directory into another.
 FORCE_INLINE void copy_fixel_file(const std::filesystem::path &input_file_path, const std::filesystem::path &output_directory) {
   check_fixel_directory(output_directory, true);
-  std::string output_path = Path::join(output_directory, input_file_path.string());
+  const std::filesystem::path output_path = output_directory / input_file_path;
   Header input_header = Header::open(input_file_path);
   auto input_image = input_header.get_image<float>();
   auto output_image = Image<float>::create(output_path, input_header);
@@ -328,39 +329,37 @@ FORCE_INLINE void copy_fixel_file(const std::filesystem::path &input_file_path, 
 }
 
 //! Copy the index file from one fixel directory into another
-FORCE_INLINE void copy_index_file(const std::string &input_directory, const std::string &output_directory) {
+FORCE_INLINE void copy_index_file(const std::string &input_directory, const std::filesystem::path &output_directory) {
   Header input_header = Fixel::find_index_header(input_directory);
   check_fixel_directory(output_directory, true);
 
-  namespace fs = std::filesystem;
-  fs::path output_path = Path::join(output_directory, fs::path(input_header.name()).filename());
-
+  std::filesystem::path output_path = output_directory / input_header.name();
   // If the index file already exists check it is the same as the input index file
   if (Path::exists(output_path)) {
     auto input_image = input_header.get_image<index_type>();
     auto output_image = Image<index_type>::open(output_path);
     if (!images_match_abs(input_image, output_image))
-      throw Exception("output fixel directory \"" + output_directory + "\" already contains index file, " +
+      throw Exception("output fixel directory \"" + output_directory.string() + "\" already contains index file, " +
                       "which is not the same as the expected output" +
                       (App::overwrite_files
                            ? " (-force option cannot safely be applied on directories; please erase manually instead)"
                            : ""));
   } else {
     auto output_image =
-        Image<index_type>::create(Path::join(output_directory, fs::path(input_header.name()).filename()), input_header);
+        Image<index_type>::create(output_path, input_header);
     auto input_image = input_header.get_image<index_type>();
     threaded_copy(input_image, output_image);
   }
 }
 
 //! Copy the directions file from one fixel directory into another.
-FORCE_INLINE void copy_directions_file(const std::filesystem::path &input_directory, const std::string &output_directory) {
+FORCE_INLINE void copy_directions_file(const std::filesystem::path &input_directory, const std::filesystem::path &output_directory) {
   Header input_header = Fixel::find_directions_header(input_directory);
   namespace fs = std::filesystem;
-  fs::path output_path = Path::join(output_directory, fs::path(input_header.name()).filename());
+  std::filesystem::path output_path = output_directory / input_header.name();
 
   // If the directions file already exists check it is the same as the input directions file
-  if (Path::exists(output_path)) {
+  if (std::filesystem::exists(output_path)) {
     auto input_image = input_header.get_image<float>();
     auto output_image = Image<float>::open(output_path);
     if (!images_match_abs(input_image, output_image))
@@ -371,7 +370,7 @@ FORCE_INLINE void copy_directions_file(const std::filesystem::path &input_direct
                            : ""));
   } else {
     auto output_image =
-        Image<float>::create(Path::join(output_directory, fs::path(input_header.name()).filename()), input_header);
+        Image<float>::create(output_path, input_header);
     auto input_image = input_header.get_image<float>();
     threaded_copy(input_image, output_image);
   }

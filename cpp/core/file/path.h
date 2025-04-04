@@ -59,17 +59,17 @@ inline std::string dirname(const std::string &name) {
   return (i == std::string::npos ? std::string("") : (i ? name.substr(0, i) : std::string(1, PATH_SEPARATORS[0])));
 }
 
-inline std::string join(const std::string &first, const std::string &second) {
-  if (first.empty())
-    return second;
-  if (first[first.size() - 1] != PATH_SEPARATORS[0]
-#ifdef MRTRIX_WINDOWS
-      && first[first.size() - 1] != PATH_SEPARATORS[1]
-#endif
-  )
-    return first + PATH_SEPARATORS[0] + second;
-  return first + second;
-}
+// inline std::string join(const std::string &first, const std::string &second) {
+//   if (first.empty())
+//     return second;
+//   if (first[first.size() - 1] != PATH_SEPARATORS[0]
+// #ifdef MRTRIX_WINDOWS
+//       && first[first.size() - 1] != PATH_SEPARATORS[1]
+// #endif
+//   )
+//     return first + PATH_SEPARATORS[0] + second;
+//   return first + second;
+// }
 
 inline bool exists(const std::string &path) {
   struct stat buf;

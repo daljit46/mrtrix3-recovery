@@ -122,7 +122,7 @@ public:
 
   void output_proc_mask(const std::string &);
   void output_5tt_image(const std::string &);
-  void initialise_debug_image_output(const std::string &) const;
+  void initialise_debug_image_output(const std::filesystem::path &) const;
   void output_all_debug_images(const std::string &, const std::string &) const;
 
   using Mapping::Fixel_TD_map<Fixel>::begin;
@@ -250,7 +250,7 @@ template <class Fixel> void ModelBase<Fixel>::output_5tt_image(const std::string
   save(act_5tt, path);
 }
 
-template <class Fixel> void ModelBase<Fixel>::initialise_debug_image_output(const std::string &dirpath) const {
+template <class Fixel> void ModelBase<Fixel>::initialise_debug_image_output(const std::filesystem::path &dirpath) const {
   File::mkdir(dirpath);
 #ifdef SIFT_MODEL_OUTPUT_FIXEL_IMAGES
   Header H_index(this->header());
@@ -268,8 +268,10 @@ template <class Fixel> void ModelBase<Fixel>::initialise_debug_image_output(cons
   H_directions.spacing(0) = H_directions.spacing(1) = H_directions.spacing(2) = 1.0;
   H_directions.transform().setIdentity();
   H_directions.datatype() = DataType::native(DataType::from<float>());
-  Image<uint64_t> index_image = Image<uint64_t>::create(Path::join(dirpath, "index.mif"), H_index);
-  Image<float> directions_image = Image<float>::create(Path::join(dirpath, "directions.mif"), H_directions);
+  const std::filesystem::path index_image_path = dirpath / "index.mif";
+  const std::filesystem::path directions_image_path = dirpath / "directions.mif";
+  Image<uint64_t> index_image = Image<uint64_t>::create(index_image_path, H_index);
+  Image<float> directions_image = Image<float>::create(directions_image_path, H_directions);
   VoxelAccessor v(accessor());
   for (auto l = Loop(v)(v, index_image); l; ++l) {
     if (v.value()) {
@@ -286,14 +288,17 @@ template <class Fixel> void ModelBase<Fixel>::initialise_debug_image_output(cons
 #endif
 
   // These images do not change between before and after filtering
-  output_target_voxel(Path::join(dirpath, "target_voxel.mif"));
+  const std::filesystem::path target_voxel_path = dirpath / "target_voxel.mif";
+  output_target_voxel(target_voxel_path);
 #ifdef SIFT_MODEL_OUTPUT_SH_IMAGES
   output_target_sh(Path::join(dirpath, "target_sh.mif"));
 #endif
 #ifdef SIFT_MODEL_OUTPUT_FIXEL_IMAGES
-  output_target_fixel(Path::join(dirpath, "target_fixel.mif"));
+  const std::filesystem::path target_fixel_path = dirpath / "target_fixel.mif";
+  output_target_fixel(target_fixel_path);
 #endif
-  output_fixel_count_image(Path::join(dirpath, "trackcount_fixel.mif"));
+  const std::filesystem::path trackcount_voxel_path = dirpath / "trackcount_voxel.mif";
+  output_fixel_count_image(trackcount_voxel_path);
 }
 
 template <class Fixel>
